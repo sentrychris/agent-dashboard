@@ -1,0 +1,11 @@
+FROM node:24-bookworm-slim
+WORKDIR /app
+COPY package.json ./
+COPY hosted/server.js hosted/snapshot.js ./hosted/
+COPY dist-hosted ./dist-hosted/
+COPY dist-live ./dist-live/
+RUN install -d -m 0700 -o node -g node /var/lib/agent-dashboard \
+    && install -m 0600 -o node -g node /dev/null /var/lib/agent-dashboard/.keep
+USER node
+ENV PORT=4318 DASHBOARD_DATA_DIR=/var/lib/agent-dashboard
+CMD ["node", "hosted/server.js"]

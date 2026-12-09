@@ -74,14 +74,14 @@ export function createHandoffStore(file = defaultPath) {
         next: records.map((record) => record.id === id ? { ...record, launchStatus, error } : record),
       }));
     },
-    async observe(projectId, directory, agents) {
+    async observe(projectId, directory, agents, { persist = true } = {}) {
       const candidates = agents.filter((agent) => agent.handoffPickup)
         .sort((a, b) => a.handoffPickup.at.localeCompare(b.handoffPickup.at));
       if (!candidates.length) return list(projectId);
 
       const stored = await list(projectId);
       if (stored.handoffWarning || !stored.handoffs.some((record) => !record.pickup && record.directory === directory)) return stored;
-      await update((records) => {
+      function match(records) {
         let changed = false;
         const next = records.map((record) => {
           if (record.projectId !== projectId || record.directory !== directory || record.pickup) return record;
@@ -91,8 +91,10 @@ export function createHandoffStore(file = defaultPath) {
           changed = true;
           return { ...record, pickup: { agentId: agent.id, title: agent.name, at: agent.handoffPickup.at } };
         });
-        return { next: changed ? next : records };
-      });
+        return changed ? next : records;
+      }
+      if (!persist) return { ...stored, handoffs: match(stored.handoffs) };
+      await update((records) => ({ next: match(records) }));
       return list(projectId);
     },
   };

@@ -1,0 +1,10 @@
+*
+!Dockerfile.hosted
+!package.json
+!hosted/
+!hosted/server.js
+!hosted/snapshot.js
+!dist-hosted/
+!dist-hosted/**
+!dist-live/
+!dist-live/**

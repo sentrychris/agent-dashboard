@@ -1,6 +1,7 @@
 import { Bell, CircleCheck, Cloud, FolderOpen, MessageSquare, Radio, Terminal } from 'lucide-react';
 import { attentionTypes, buildAttention, mirrorFreshness } from './attention.js';
 import { timeLabel } from './data.js';
+import { MarkdownPreview } from './markdown.jsx';
 
 function Age({ value, now, empty = 'No report yet' }) {
   if (!value) return <span>{empty}</span>;
@@ -26,7 +27,7 @@ export function AttentionPanel({ model, events, names, now, onOpen }) {
             <span className={`status-dot ${state.tone}`} />
             <span className="attention-content">
               <span className="attention-heading"><strong>{item.title}</strong><span className={`badge ${state.tone}`}>{state.label}</span></span>
-              {item.description && <span className="attention-description">{item.description}</span>}
+              {item.description && <MarkdownPreview className="attention-description" text={item.description} />}
               <span className="attention-meta">
                 <span>{item.actor ?? names.get(item.actorId) ?? item.actorId ?? 'Unassigned'}</span>
                 <span>{item.timeLabel} <Age value={item.timestamp} now={now} /></span>

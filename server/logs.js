@@ -27,6 +27,18 @@ function parseEvent(line, file) {
     text: typeof input.text === 'string' ? input.text : '',
     text_kind: ['verbatim', 'summary'].includes(input.text_kind) ? input.text_kind : null,
   };
+  const model = string(input.model)?.trim();
+  const thinkingLevel = string(input.thinking_level)?.trim();
+  const sessionId = string(input.session_id)?.trim();
+  const parentSessionId = string(input.parent_session_id)?.trim();
+  if (model && model.length <= 160) event.model = model;
+  if (thinkingLevel && thinkingLevel.length <= 64) event.thinking_level = thinkingLevel;
+  if (sessionId && sessionId.length <= 256) {
+    event.session_id = sessionId;
+    if (parentSessionId && parentSessionId.length <= 256 && parentSessionId !== sessionId) {
+      event.parent_session_id = parentSessionId;
+    }
+  }
   if (event.type === 'task_status_changed') {
     for (const field of reportFields) {
       const value = string(input[field]);

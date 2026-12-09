@@ -30,12 +30,13 @@ async function readRequest(request, maxSize = 8192) {
   return input;
 }
 
-export function createDashboardApi(settingsPath) {
-  const store = createProjectStore(settingsPath);
-  const handoffs = createHandoffStore(settingsPath && join(dirname(settingsPath), 'handoffs.json'));
+export function createDashboardApi(settingsPath, { sharedProjects = null } = {}) {
+  const handoffsPath = settingsPath && join(dirname(settingsPath), 'handoffs.json');
+  const store = sharedProjects ? null : createProjectStore(settingsPath);
+  const handoffs = sharedProjects ? null : createHandoffStore(handoffsPath);
   const logReaders = new Map();
   const openCodeCache = new Map();
-  const actions = new Map([
+  const actions = sharedProjects ? null : new Map([
     ['PUT /api/dashboard/settings', store.edit],
     ['POST /api/dashboard/projects', store.add],
     ['PUT /api/dashboard/active-project', store.select],
@@ -116,7 +117,7 @@ export function createDashboardApi(settingsPath) {
       return send(response, 403, { error: 'The dashboard accepts same-origin localhost requests only.' });
     }
 
-    const action = actions.get(`${request.method} ${path}`);
+    const action = actions?.get(`${request.method} ${path}`);
     if (action) {
       if (!request.headers['content-type']?.startsWith('application/json')) {
         return send(response, 415, { error: 'Use application/json settings.' });
@@ -134,10 +135,15 @@ export function createDashboardApi(settingsPath) {
     }
 
     try {
-      const { activeProjectId, projects } = await store.read();
-      const config = projects.find(({ id }) => id === activeProjectId);
+      const { activeProjectId, projects } = await (store ?? createProjectStore(settingsPath)).read();
+      const available = sharedProjects ? projects.filter(({ name }) => sharedProjects.includes(name)) : projects;
+      const requested = sharedProjects && new URLSearchParams(request.url.split('?')[1]).get('project');
+      const selected = available.find(({ id }) => id === activeProjectId) ?? available[0];
+      const config = requested ? available.find(({ id }) => id === requested) : selected;
+      if (!config) return send(response, 404, { error: 'This project is not shared with the live dashboard.' });
+      const historyStore = handoffs ?? createHandoffStore(handoffsPath);
       const [logs, heartbeat, stored] = await Promise.all([
-        readLogs(config), readMirrorStatus(config.folder), handoffs.list(config.id),
+        readLogs(config), readMirrorStatus(config.folder), historyStore.list(config.id),
       ]);
       const checkedAt = new Date().toISOString();
       const taskIds = [...new Set([
@@ -146,22 +152,25 @@ export function createDashboardApi(settingsPath) {
       ])].sort();
       const trackHandoffs = stored.handoffs.some((record) => !record.pickup && record.directory === openCodeDirectory(config));
       const open = await openCode(config, taskIds, trackHandoffs);
-      const history = await handoffs.observe(config.id, openCodeDirectory(config), open.agents).catch((error) => {
+      const history = await historyStore.observe(config.id, openCodeDirectory(config), open.agents, { persist: !sharedProjects }).catch((error) => {
         console.error(error);
         return { ...stored, handoffWarning: 'Could not save the latest handoff history.' };
       });
       const events = [...logs.events, ...open.events].sort((a, b) => b.recorded_at.localeCompare(a.recorded_at));
+      const settings = sharedProjects ? { id: config.id, name: config.name } : config;
       return send(response, 200, {
-        project: config.name, projects: projects.map(({ id, name }) => ({ id, name })),
-        events, agents: open.agents, settings: config, ...history,
+        project: config.name, projects: available.map(({ id, name }) => ({ id, name })),
+        events, agents: open.agents, settings, ...history,
+        ...(sharedProjects && { handoffs: history.handoffs.map(({ directory, ...handoff }) => handoff) }),
         mirror: {
           files: logs.files, error: logs.error, warnings: logs.warnings,
           checkedAt, heartbeat,
           lastEvent: logs.events.length ? events.find((event) => event.file)?.recorded_at : null,
         },
         openCode: {
-          status: open.status, warning: open.warning ?? null, checkedAt: open.checkedAt ?? null,
-          directory: config.openCodeUrl ? openCodeDirectory(config) : config.openCodeDirectory,
+          status: open.status, checkedAt: open.checkedAt ?? null,
+          warning: sharedProjects && open.status === 'unavailable' ? 'The PC could not read OpenCode.' : open.warning ?? null,
+          ...(!sharedProjects && { directory: config.openCodeUrl ? openCodeDirectory(config) : config.openCodeDirectory }),
         },
       });
     } catch (error) {

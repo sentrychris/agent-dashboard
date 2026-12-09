@@ -1,4 +1,4 @@
-import { eventType, latestCheckResults, sourceName, taskConversationTypes, taskStates } from './data.js';
+import { checkStates, eventType, latestCheckResults, sourceName, taskConversationTypes, taskStates } from './data.js';
 import { handoffTaskLabel } from './opencode-draft.js';
 
 const notRecorded = 'Not recorded.';
@@ -65,9 +65,9 @@ export function buildHandoff({ project, directory, task, events, names, handoffI
   );
   if (checks.length) {
     sections.push(
-      `Latest recorded result per named check${checks.length > checkLimit ? ` (showing ${checkLimit} of ${checks.length})` : ''}:`,
+      `Latest record per named check${checks.length > checkLimit ? ` (showing ${checkLimit} of ${checks.length})` : ''}:`,
       ...checks.slice(0, checkLimit).map((check) =>
-        describe(check, names, `${check.check_id}: ${check.status === 'completed' ? 'Passed' : 'Failed'}`, 800)),
+        describe(check, names, `${check.check_id}: ${checkStates[check.status].label}`, 800)),
     );
   } else {
     sections.push('No named check results were recorded.');

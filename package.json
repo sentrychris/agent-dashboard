@@ -9,14 +9,21 @@
   "scripts": {
     "dev": "vite --host 127.0.0.1 --port 4317 --strictPort",
     "build": "vite build",
-    "start": "vite preview --host 127.0.0.1 --port 4317 --strictPort"
+    "start": "vite preview --host 127.0.0.1 --port 4317 --strictPort",
+    "build:hosted": "vite build hosted --outDir ../dist-hosted --emptyOutDir",
+    "build:live": "vite build --base /live/ --outDir dist-live",
+    "start:hosted": "node hosted/server.js",
+    "sync:hosted": "node --env-file=.dashboard/hosted-sync.env scripts/sync-hosted.js"
   },
   "dependencies": {
     "@opencode/client": "^2.4.2",
     "@xyflow/react": "^12.11.0",
     "lucide-react": "^0.545.0",
     "react": "^19.2.0",
-    "react-dom": "^19.2.0"
+    "react-dom": "^19.2.0",
+    "react-markdown": "^10.1.0",
+    "remark-breaks": "^4.0.0",
+    "remark-gfm": "^4.0.1"
   },
   "devDependencies": {
     "@vitejs/plugin-react": "^5.1.0",
